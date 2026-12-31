@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Lint example spec
+        run: python -m specgate lint examples/kv-ledger/spec.md
+
+      - name: Lint template spec
+        run: python -m specgate lint template/spec.md
+
+      - name: Audit example black-box tests
+        run: python -m specgate audit examples/kv-ledger/spec.md examples/kv-ledger/tests/test_blackbox.py
+
+      - name: Run stub-check gate (non-triviality and solvability)
+        run: python -m specgate stub-check --spec examples/kv-ledger/spec.md --tests examples/kv-ledger/tests/test_blackbox.py --stub-path examples/kv-ledger/stub --ref-path examples/kv-ledger/reference
+
+      - name: Run FCR gate on reference implementation
+        run: python -m specgate fcr --tests examples/kv-ledger/tests/test_blackbox.py --target-path examples/kv-ledger/reference --min-fcr 1.0
