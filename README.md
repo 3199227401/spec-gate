@@ -31,7 +31,7 @@ SpecBench 在 5 种语言（67 Python、28 TS、24 Rust、17 Java、14 Go）上�
 | **错误实现远多于完全漏写** | 在 1,000 个抽样失败的 **948** 个可归因案例中：**71.5%** 代码存在但错误（错值 **41.4%**、错状态 **14.0%**、错错误语义 **12.1%**、崩溃 **4.0%**）；**22.7%** 未实现（其中非法输入/错误条件 **38.0%**、边界值 **21.2%**）；**5.8%** 缺失接口。**91/1,800** 次零分运行（59 次发生在 Rust/Java），首要原因是公共接口不匹配（**36/91**）。 | 规约必须锁定公共 API、显式错误路径和边界值，先锁接口再写逻辑。 |
 | **盲目加预算不提升完成度** | 额外步数仅在 **2/12** 配置中超越中位 FCR；额外测试运行仅在 **3/12** 配置中有效。单次成本差异巨大：`Opus 5` **$11.20**（73.2% FCR） vs `GPT 5.6 Sol` **$1.08**（66.6% FCR） vs `Qwen 3.8 Max` **$13.02**（59.7% FCR）。 | 提效靠规约纪律与独立验证，不靠堆步数与重试。 |
 
-深入解读、数学公式与 Table 6 写法规范见 [docs/methodology.md](docs/methodology.md)。
+深入解读、数学公式与 Table 6 写法规范见 [docs/methodology.md](docs/methodology.md)；零基础交互式图解见 [docs/spec-gate-eli5.html](docs/spec-gate-eli5.html)（可离线打开）。
 
 ---
 
@@ -62,7 +62,8 @@ spec-gate/
 ├── .github/workflows/ci.yml         # CI：单元测试 + lint + audit + stub-check + fcr
 ├── docs/
 │   ├── methodology.md               # SpecBench 方法论深度提炼（中文 + 术语对照）
-│   └── roadmap.md                   # M1–M4 里程碑与 Issue 拆解
+│   ├── roadmap.md                   # M1–M4 里程碑与 Issue 拆解
+│   └── spec-gate-eli5.html          # 零基础 ELI5+ 交互式图解页面（离线独立 HTML）
 ├── spec/
 │   └── ears-spec-standard.md        # 8 段式 EARS spec.md 规范标准（英文）
 ├── template/

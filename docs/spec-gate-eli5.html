@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>一图看懂 spec-gate：给 AI 编程助手装上「独立验收质检门」</title>
+  <style>
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --surface-alt: #f0ede5;
+      --ink: #1b2430;
+      --muted: #526071;
+      --line: #ddd8cc;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok: #0f766e;
+      --ok-soft: #f0fdfa;
+      --ok-border: #99f6e4;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --bad: #be123c;
+      --bad-soft: #fff1f2;
+      --bad-border: #fecdd3;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 10px 30px rgba(27, 36, 48, 0.06);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: var(--surface-alt);
+      padding: 0.12em 0.4em;
+      border-radius: 5px;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 245, 240, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 56px;
+      padding: 8px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, var(--accent), var(--ok));
+    }
+    .nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.88rem;
+    }
+    .nav a { color: var(--muted); font-weight: 600; }
+    .nav a:hover { color: var(--ink); text-decoration: none; }
+
+    header.hero {
+      padding: 44px 0 36px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(1.9rem, 4.2vw, 2.9rem);
+      line-height: 1.18;
+      letter-spacing: -0.03em;
+      margin: 0 0 14px;
+    }
+    .hero-lead {
+      font-size: clamp(1.05rem, 2vw, 1.25rem);
+      color: var(--muted);
+      max-width: 780px;
+      margin: 0 0 28px;
+    }
+    .hero-lead strong { color: var(--ink); }
+
+    section {
+      padding: 36px 0;
+      border-top: 1px solid var(--line);
+    }
+    .sec-head {
+      margin-bottom: 20px;
+    }
+    .sec-num {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+    }
+    .sec-sub {
+      color: var(--muted);
+      margin: 0;
+      max-width: 780px;
+      font-size: 1rem;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .svg-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 100%;
+    }
+
+    .hero-visual {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+    }
+    .chart-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .chart-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0 0 16px;
+    }
+    .bar-row {
+      margin-bottom: 14px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .bar-track {
+      height: 22px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s ease;
+    }
+    .fill-ok { background: var(--ok); }
+    .fill-accent { background: var(--accent); }
+    .fill-warn { background: var(--warn); }
+    .fill-bad { background: var(--bad); }
+
+    .hero-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--bad);
+      background: var(--bad-soft);
+      border: 1px solid var(--bad-border);
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .callout {
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--warn-border);
+      background: var(--warn-soft);
+      font-size: 0.94rem;
+    }
+    .callout strong { color: var(--warn); }
+    .callout-info {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+    .callout-info strong { color: var(--accent); }
+
+    /* Pipeline controls */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    button.btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    button.btn:hover { background: var(--surface-alt); }
+    button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button.btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.btn.primary:hover { background: #1d4ed8; }
+    button.btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .step-indicator {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .gate-detail {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .gate-pill {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--ink);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .gate-detail h3 {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+    }
+    .gate-detail p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    /* SVG stage transitions */
+    .stage-node rect.node-box {
+      transition: fill 0.25s ease, stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+    .stage-node.is-active rect.node-box {
+      stroke: var(--accent);
+      stroke-width: 3;
+      fill: var(--accent-soft);
+    }
+    .stage-node.is-done rect.node-box {
+      stroke: var(--ok);
+      stroke-width: 2.5;
+      fill: var(--ok-soft);
+    }
+    .stage-link {
+      transition: stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+    .stage-link.is-lit {
+      stroke: var(--ok);
+      stroke-width: 3.5;
+    }
+
+    /* kv-ledger simulator */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 16px 0 18px;
+    }
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-val {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+    }
+    .kpi-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .tone-ok { color: var(--ok); }
+    .tone-bad { color: var(--bad); }
+    .tone-warn { color: var(--warn); }
+
+    .cap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .cap-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      background: #fff;
+    }
+    .cap-card.is-solved {
+      border-color: var(--ok-border);
+      background: #fbfffe;
+    }
+    .cap-card.is-failed {
+      border-color: var(--bad-border);
+      background: #fff9fa;
+    }
+    .cap-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .cap-name {
+      font-weight: 700;
+      font-size: 0.94rem;
+    }
+    .cap-status {
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .st-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-border); }
+    .st-bad { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad-border); }
+
+    .test-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .test-item {
+      font-size: 0.82rem;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .test-item.t-pass {
+      border-left: 4px solid var(--ok);
+    }
+    .test-item.t-fail {
+      border-left: 4px solid var(--bad);
+      background: var(--bad-soft);
+    }
+    .test-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      word-break: break-all;
+    }
+    .tag {
+      font-family: var(--font);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .tag-int {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tag-ho {
+      background: var(--bad);
+      color: #fff;
+    }
+    .sim-diag {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface-alt);
+      font-size: 0.92rem;
+    }
+
+    /* Comparison table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+
+    .myths {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .myth {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.9rem;
+    }
+    .myth .m-bad {
+      color: var(--bad);
+      font-weight: 700;
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+    }
+    .myth .m-good { color: var(--ink); }
+
+    .status-split {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .status-box {
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .status-box.done { border-color: var(--ok-border); background: var(--ok-soft); }
+    .status-box.todo { border-color: var(--accent-border); background: var(--accent-soft); }
+    .status-box h4 { margin: 0 0 8px; font-size: 0.95rem; }
+    .status-box ul { margin: 0; padding-left: 18px; }
+    .status-box li { margin-bottom: 4px; }
+
+    footer {
+      padding: 32px 0 48px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .takeaway {
+      background: var(--ink);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    .takeaway strong { color: #93c5fd; }
+    .takeaway p { margin: 6px 0 0; font-size: 1.05rem; }
+
+    @media (max-width: 860px) {
+      .hero-visual, .cap-grid, .myths, .status-split {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .step-indicator { margin-left: 0; width: 100%; }
+    }
+    @media (max-width: 520px) {
+      .panel { padding: 16px; }
+      .gate-detail { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .bar-fill, .stage-node rect.node-box, .stage-link, button.btn {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>spec-gate 通俗图解</span>
+      </div>
+      <nav class="nav" aria-label="章节导航">
+        <a href="#why">为什么需要</a>
+        <a href="#pipeline">四道门禁</a>
+        <a href="#demo">账本实例</a>
+        <a href="#arch">仓库结构</a>
+        <a href="#bounds">适用边界</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- 1. Hero -->
+    <header class="hero">
+      <div class="eyebrow">ELI5+ · 零基础可视化解释 · 基于 SpecBench 论文</div>
+      <h1>给 AI 编程助手装上一道「独立验收质检门」</h1>
+      <p class="hero-lead">
+        一句话说清：<strong><code>spec-gate</code> 是一个工具 + 工作流</strong>——它让开发先写清楚「系统对外必须做到什么」的合同，再让<strong>没看过源码的独立测试员</strong>出题验收，并且规定<strong>一项功能里的测试全过才算完成</strong>，不再被「90% 测试通过」骗过去。
+      </p>
+
+      <div class="hero-visual">
+        <div class="panel">
+          <p class="chart-title">核心反差：同一份代码，两种算法天差地别</p>
+          <p class="chart-meta">来源：<code>spec-gate</code> 内置示例 <code>kv-ledger/buggy_submission</code> 实测结果</p>
+
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>传统指标：测试通过率 (Pass Rate)</span>
+              <span class="tone-ok">10 / 12 = 83.3%</span>
+            </div>
+            <div class="bar-track" role="img" aria-label="测试通过率 83.3%">
+              <div class="bar-fill fill-ok" style="width: 83.3%"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>spec-gate 指标：功能完成率 (FCR)</span>
+              <span class="tone-bad">1 / 3 = 33.3%</span>
+            </div>
+            <div class="bar-track" role="img" aria-label="功能完成率 33.3%">
+              <div class="bar-fill fill-bad" style="width: 33.3%"></div>
+            </div>
+          </div>
+
+          <div class="hero-badge">整题完成 (Resolved) = 0 · 看起来快写完了，其实 3 个功能坏了 2 个</div>
+        </div>
+
+        <div class="panel">
+          <p class="chart-title">这不是个例：SpecBench 论文最强 AI 实测</p>
+          <p class="chart-meta">来源：SpecBench (<code>arXiv:2612.13254v1</code>) · Claude Opus 5 + mini-swe-agent</p>
+
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>单测通过率 (Pass Rate)</span>
+              <span>91.9%</span>
+            </div>
+            <div class="bar-track" role="img" aria-label="Claude Opus 5 单测通过率 91.9%">
+              <div class="bar-fill fill-accent" style="width: 91.9%"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>功能完成率 (FCR)</span>
+              <span class="tone-warn">73.2%</span>
+            </div>
+            <div class="bar-track" role="img" aria-label="Claude Opus 5 功能完成率 73.2%">
+              <div class="bar-fill fill-warn" style="width: 73.2%"></div>
+            </div>
+          </div>
+
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>整个项目 100% 解决率 (Resolved)</span>
+              <span class="tone-bad">8.7% (13/150)</span>
+            </div>
+            <div class="bar-track" role="img" aria-label="Claude Opus 5 解决率 8.7%">
+              <div class="bar-fill fill-bad" style="width: 8.7%"></div>
+            </div>
+          </div>
+
+          <p class="chart-meta" style="margin: 8px 0 0;">论文中通过率 ≥95% 的 611 次运行里，仍有 <strong>84.9%</strong> 至少坏掉 1 个功能。</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Why -->
+    <section id="why">
+      <div class="sec-head">
+        <div class="sec-num">01 · 为什么需要它</div>
+        <h2>AI 写代码最容易掉进「自己给自己打满分」的坑</h2>
+        <p class="sec-sub">
+          类比：让<strong>刚做完菜的厨师自己当试吃员</strong>。如果厨师一开始就误解了“少放盐”的意思，他做出来的菜和他的试吃标准会犯同一个错。<code>spec-gate</code> 的做法是：<strong>先写死菜单标准，再请没进过厨房的质检员盲测。</strong>
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="svg-wrap">
+          <svg viewBox="0 0 960 300" role="img" aria-label="传统自测回音室与 spec-gate 视角解耦对比图">
+            <defs>
+              <marker id="arr-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#be123c"/>
+              </marker>
+              <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+              </marker>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+              </marker>
+            </defs>
+
+            <!-- Left panel -->
+            <rect x="12" y="12" width="448" height="276" rx="14" fill="#fff1f2" stroke="#fecdd3" stroke-width="2"/>
+            <text x="34" y="42" font-size="16" font-weight="800" fill="#be123c">传统方式：自测回音室（Same-Reading Blind Spot）</text>
+
+            <rect x="36" y="64" width="150" height="62" rx="10" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+            <text x="111" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2430">同一份理解</text>
+            <text x="111" y="110" text-anchor="middle" font-size="11" fill="#526071">前 7%–19% 步数就定型</text>
+
+            <line x1="186" y1="82" x2="236" y2="82" stroke="#be123c" stroke-width="2" marker-end="url(#arr-bad)"/>
+            <line x1="186" y1="108" x2="236" y2="152" stroke="#be123c" stroke-width="2" marker-end="url(#arr-bad)"/>
+
+            <rect x="242" y="56" width="190" height="52" rx="10" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+            <text x="337" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2430">写出实现代码</text>
+            <text x="337" y="97" text-anchor="middle" font-size="11" fill="#526071">漏掉边界 / 写错交接</text>
+
+            <rect x="242" y="128" width="190" height="52" rx="10" fill="#ffffff" stroke="#fda4af" stroke-width="1.5"/>
+            <text x="337" y="151" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2430">写出配套自测</text>
+            <text x="337" y="169" text-anchor="middle" font-size="11" fill="#526071">照着同一假设写断言</text>
+
+            <rect x="36" y="204" width="396" height="62" rx="10" fill="#ffffff" stroke="#be123c" stroke-width="1.5"/>
+            <text x="234" y="229" text-anchor="middle" font-size="13" font-weight="800" fill="#be123c">结果：79.2% 运行自测全过，但 FCR 仍只有 60%</text>
+            <text x="234" y="250" text-anchor="middle" font-size="11.5" fill="#526071">失败需求中仅 31.5% 被自测碰到，且 200/299 断言了同一个错误输出</text>
+
+            <!-- Right panel -->
+            <rect x="500" y="12" width="448" height="276" rx="14" fill="#f0fdfa" stroke="#99f6e4" stroke-width="2"/>
+            <text x="522" y="42" font-size="16" font-weight="800" fill="#0f766e">spec-gate：视角解耦（Independent Oracle）</text>
+
+            <rect x="524" y="64" width="136" height="114" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="592" y="102" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">spec.md</text>
+            <text x="592" y="124" text-anchor="middle" font-size="11" fill="#334155">8 段式行为合同</text>
+            <text x="592" y="142" text-anchor="middle" font-size="11" fill="#334155">只写对外承诺</text>
+            <text x="592" y="160" text-anchor="middle" font-size="11" fill="#2563eb">唯一真相源</text>
+
+            <line x1="660" y1="88" x2="710" y2="82" stroke="#2563eb" stroke-width="2" marker-end="url(#arr-blue)"/>
+            <line x1="660" y1="146" x2="710" y2="154" stroke="#0f766e" stroke-width="2" marker-end="url(#arr-ok)"/>
+
+            <rect x="716" y="56" width="206" height="52" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+            <text x="819" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2430">上下文 A：写代码</text>
+            <text x="819" y="97" text-anchor="middle" font-size="11" fill="#526071">先读全文、锁公共接口</text>
+
+            <rect x="716" y="128" width="206" height="52" rx="10" fill="#ffffff" stroke="#5eead4" stroke-width="1.5"/>
+            <text x="819" y="151" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2430">上下文 B：写黑盒测试</text>
+            <text x="819" y="169" text-anchor="middle" font-size="11" fill="#526071">严禁看源码 · 盯边界和交接</text>
+
+            <!-- Barrier line -->
+            <line x1="718" y1="118" x2="920" y2="118" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="6 4"/>
+            <text x="819" y="114" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e">隔离墙：测试员不偷看源码</text>
+
+            <rect x="524" y="204" width="398" height="62" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+            <text x="723" y="229" text-anchor="middle" font-size="13" font-weight="800" fill="#0f766e">结果：抓出真正的跨组件交接失败（Hand-Off Failure）</text>
+            <text x="723" y="250" text-anchor="middle" font-size="11.5" fill="#526071">论文发现 60.0% 的多组件集成失败，发生在底层原子测试全部通过之后</text>
+          </svg>
+        </div>
+
+        <div class="callout">
+          <strong>类比边界说明：</strong>「厨师兼试吃员」只用来帮助你理解“视角重叠”。真实的 AI 代理并不是故意偷懒放水，而是它阅读长文档后很早就把理解固定下来，随后写的代码和测试都源自同一份有偏差的阅读（论文称为 <code>Same-Reading Blind Spot</code>）。同时，盲目多花钱、多跑步数也治不好这个问题——SpecBench 中额外步数仅在 <strong>2/12</strong> 个配置里跑赢中位 FCR。
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. How it works: 4 Gates -->
+    <section id="pipeline">
+      <div class="sec-head">
+        <div class="sec-num">02 · 它怎么工作</div>
+        <h2>四道门禁流水线：从“模糊需求”到“整项功能真通过”</h2>
+        <p class="sec-sub">
+          你可以点击按钮逐步查看每一道门禁到底拦什么（本节支持进入视区后自动播放一次，也可随时暂停、重播或单步切换）。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="controls" role="group" aria-label="流水线动画控制">
+          <button type="button" class="btn primary" id="pipe-play">播放 / 暂停</button>
+          <button type="button" class="btn" id="pipe-prev">上一步</button>
+          <button type="button" class="btn" id="pipe-next">下一步</button>
+          <button type="button" class="btn" id="pipe-replay">重播</button>
+          <span class="step-indicator" id="pipe-status">当前：步骤 1 / 5</span>
+        </div>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 980 190" role="img" aria-label="spec-gate 四道门禁流水线示意图">
+            <defs>
+              <marker id="pipe-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+              </marker>
+            </defs>
+
+            <!-- Connectors -->
+            <line id="link-0" class="stage-link" x1="176" y1="90" x2="208" y2="90" stroke="#cbd5e1" stroke-width="3" marker-end="url(#pipe-arr)"/>
+            <line id="link-1" class="stage-link" x1="376" y1="90" x2="408" y2="90" stroke="#cbd5e1" stroke-width="3" marker-end="url(#pipe-arr)"/>
+            <line id="link-2" class="stage-link" x1="576" y1="90" x2="608" y2="90" stroke="#cbd5e1" stroke-width="3" marker-end="url(#pipe-arr)"/>
+            <line id="link-3" class="stage-link" x1="776" y1="90" x2="808" y2="90" stroke="#cbd5e1" stroke-width="3" marker-end="url(#pipe-arr)"/>
+
+            <!-- Gate 1 -->
+            <g id="node-0" class="stage-node is-active" tabindex="0" role="button" aria-label="查看 Gate 1 合同体检">
+              <rect class="node-box" x="12" y="28" width="164" height="124" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              <text x="94" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#2563eb">GATE 1 · 合同体检</text>
+              <text x="94" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="#1b2430">specgate lint</text>
+              <text x="94" y="106" text-anchor="middle" font-size="11.5" fill="#526071">8 段式 EARS 规约</text>
+              <text x="94" y="126" text-anchor="middle" font-size="11" fill="#b45309">拦下 may/should/can</text>
+            </g>
+
+            <!-- Gate 2 -->
+            <g id="node-1" class="stage-node" tabindex="0" role="button" aria-label="查看 Gate 2 黑盒审计">
+              <rect class="node-box" x="212" y="28" width="164" height="124" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              <text x="294" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#2563eb">GATE 2 · 黑盒审计</text>
+              <text x="294" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="#1b2430">specgate audit</text>
+              <text x="294" y="106" text-anchor="middle" font-size="11.5" fill="#526071">AST 扫测试源码</text>
+              <text x="294" y="126" text-anchor="middle" font-size="11" fill="#b45309">禁私有符号 · 强制标签</text>
+            </g>
+
+            <!-- Gate 3 -->
+            <g id="node-2" class="stage-node" tabindex="0" role="button" aria-label="查看 Gate 3 考卷质检">
+              <rect class="node-box" x="412" y="28" width="164" height="124" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              <text x="494" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#2563eb">GATE 3 · 考卷质检</text>
+              <text x="494" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="#1b2430">stub-check</text>
+              <text x="494" y="106" text-anchor="middle" font-size="11.5" fill="#526071">空壳 stub → 0% 通过</text>
+              <text x="494" y="126" text-anchor="middle" font-size="11" fill="#0f766e">参考 ref → 100% 通过</text>
+            </g>
+
+            <!-- Gate 4 -->
+            <g id="node-3" class="stage-node" tabindex="0" role="button" aria-label="查看 Gate 4 能力门禁">
+              <rect class="node-box" x="612" y="28" width="164" height="124" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              <text x="694" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#2563eb">GATE 4 · 能力门禁</text>
+              <text x="694" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="#1b2430">specgate fcr</text>
+              <text x="694" y="106" text-anchor="middle" font-size="11.5" fill="#526071">整项功能全过才算数</text>
+              <text x="694" y="126" text-anchor="middle" font-size="11" fill="#be123c">定位 Hand-Off 失败</text>
+            </g>
+
+            <!-- Outcome -->
+            <g id="node-4" class="stage-node" tabindex="0" role="button" aria-label="查看最终放行标准">
+              <rect class="node-box" x="812" y="28" width="156" height="124" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              <text x="890" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#0f766e">DECISION · 放行</text>
+              <text x="890" y="80" text-anchor="middle" font-size="15" font-weight="800" fill="#1b2430">Exit 0 / 1</text>
+              <text x="890" y="106" text-anchor="middle" font-size="11.5" fill="#526071">达到 --min-fcr 才过</text>
+              <text x="890" y="126" text-anchor="middle" font-size="11" fill="#0f766e">支持 CI 自动卡口</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="gate-detail" id="gate-detail" aria-live="polite">
+          <span class="gate-pill" id="gd-pill">GATE 1</span>
+          <div>
+            <h3 id="gd-title">合同体检：把「差不多就行」翻译成无歧义的外部承诺</h3>
+            <p id="gd-desc">先用 <code>spec-author</code> 技能写出包含 8 个固定章节的 <code>spec.md</code>（背景、非目标、示例流程、能力列表、状态模型、错误处理、至少 5 条跨视图不变量、公共 API）。<code>specgate lint</code> 会拦截 <code>can / may / should / typically / in most cases</code> 这类模糊词，要求改写成 <code>must / shall / returns / raises</code>，并检查是否泄漏了内部实现细节。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Interactive kv-ledger walkthrough -->
+    <section id="demo">
+      <div class="sec-head">
+        <div class="sec-num">03 · 真实案例拆解</div>
+        <h2>亲手切换 <code>kv-ledger</code> 的三个版本，看门禁怎么“抓虫”</h2>
+        <p class="sec-sub">
+          仓库内置了一个内存键值账本示例（同时有 <code>Ledger</code> Python 接口和 <code>run_cli</code> 命令行接口），共 <strong>3 个能力、12 个黑盒测试</strong>。下面所有数据和测试名均来自真实运行的 <code>examples/kv-ledger/</code>。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="controls" role="group" aria-label="选择账本实现版本">
+          <button type="button" class="btn" data-mode="stub">空壳版 (stub)</button>
+          <button type="button" class="btn active" data-mode="buggy">典型 AI 提交 (buggy_submission)</button>
+          <button type="button" class="btn" data-mode="ref">参考实现 (reference)</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">传统通过率 Pass Rate</div>
+            <div class="kpi-val" id="kpi-pass">10 / 12</div>
+            <div class="kpi-note" id="kpi-pass-pct">83.3%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">功能完成率 FCR</div>
+            <div class="kpi-val tone-bad" id="kpi-fcr">1 / 3</div>
+            <div class="kpi-note" id="kpi-fcr-pct">33.3%（全过才算数）</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">整题解决 Resolved</div>
+            <div class="kpi-val tone-bad" id="kpi-res">0</div>
+            <div class="kpi-note" id="kpi-res-note">未全部达标</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">交接失败 Hand-Off Failures</div>
+            <div class="kpi-val tone-bad" id="kpi-ho">2</div>
+            <div class="kpi-note">原子全过但集成翻车</div>
+          </div>
+        </div>
+
+        <div class="cap-grid" id="cap-grid">
+          <!-- Static fallback populated & kept in sync by JS -->
+          <div class="cap-card is-solved">
+            <div class="cap-head">
+              <span class="cap-name">C01 基础读写与快照</span>
+              <span class="cap-status st-ok">4/4 SOLVED</span>
+            </div>
+            <ul class="test-list">
+              <li class="test-item t-pass"><div class="test-top"><span>test_put_and_get</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_delete_and_exists</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_snapshot_isolation</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_initial_state_and_overwrite</span><span class="tag tag-int">integration</span></div></li>
+            </ul>
+          </div>
+
+          <div class="cap-card is-failed">
+            <div class="cap-head">
+              <span class="cap-name">C02 原子事务与回滚</span>
+              <span class="cap-status st-bad">3/4 FAILED</span>
+            </div>
+            <ul class="test-list">
+              <li class="test-item t-pass"><div class="test-top"><span>test_begin_commit_persists</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_begin_rollback_discards</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_transaction_state_errors</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-fail"><div class="test-top"><span>test_apply_batch_atomicity_on_failure</span><span class="tag tag-ho">Hand-Off</span></div></li>
+            </ul>
+          </div>
+
+          <div class="cap-card is-failed">
+            <div class="cap-head">
+              <span class="cap-name">C03 CLI/API 跨视图校验</span>
+              <span class="cap-status st-bad">3/4 FAILED</span>
+            </div>
+            <ul class="test-list">
+              <li class="test-item t-pass"><div class="test-top"><span>test_invalid_key_rejected_api</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_cli_put_get_delete_roundtrip</span><span class="tag">atomic</span></div></li>
+              <li class="test-item t-pass"><div class="test-top"><span>test_cli_snapshot_matches_api</span><span class="tag tag-int">integration</span></div></li>
+              <li class="test-item t-fail"><div class="test-top"><span>test_cli_invalid_key_rejected</span><span class="tag tag-ho">Hand-Off</span></div></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="sim-diag" id="sim-diag">
+          <strong>当前诊断（<code>buggy_submission</code>）：</strong>
+          所有 <strong>8 个原子测试（atomic）全部通过</strong>，所以只看通过率会有 <strong>83.3%</strong> 的漂亮成绩。但 <code>specgate fcr</code> 立刻亮红灯：
+          ① <code>C02</code> 的 <code>apply_batch</code> 在批量写入中途报错时没有回滚，留下了脏数据（而单独测 <code>begin/commit/rollback</code> 都正常）；
+          ② <code>C03</code> 的 <code>run_cli</code> 绕过了非法 key 校验（而单独测 API 层会报错）。两处都是典型的 <strong>Hand-Off Failure</strong>。
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Architecture -->
+    <section id="arch">
+      <div class="sec-head">
+        <div class="sec-num">04 · 仓库结构</div>
+        <h2>四块积木拼成完整仓库（对齐 Anthropic &amp; OpenAI 约定）</h2>
+        <p class="sec-sub">
+          它借鉴了 <code>anthropics/skills</code>（<code>CLAUDE.md</code> + 渐进式加载技能目录）和 <code>openai/skills</code>（<code>AGENTS.md</code> 跨代理入口地图），让不同 AI 工具都能按需读取规则，不会一次性塞爆上下文。
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="svg-wrap">
+          <svg viewBox="0 0 960 320" role="img" aria-label="spec-gate 四层架构示意图">
+            <!-- Layer 1 -->
+            <rect x="20" y="16" width="920" height="62" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="2"/>
+            <text x="42" y="44" font-size="13" font-weight="800" fill="#1e3a8a">第 1 层 · 代理入口地图</text>
+            <text x="42" y="64" font-size="11.5" fill="#475569">轻量目录（&lt;60 行），告诉 AI 去哪找规范与命令</text>
+            <rect x="430" y="28" width="220" height="38" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="540" y="52" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="700" fill="#1b2430">AGENTS.md (Codex / 通用)</text>
+            <rect x="668" y="28" width="250" height="38" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="793" y="52" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="700" fill="#1b2430">CLAUDE.md (Claude Code)</text>
+
+            <!-- Layer 2 -->
+            <rect x="20" y="92" width="920" height="62" rx="12" fill="#f0fdfa" stroke="#99f6e4" stroke-width="2"/>
+            <text x="42" y="120" font-size="13" font-weight="800" fill="#0f766e">第 2 层 · 可移植技能 (Skills)</text>
+            <text x="42" y="140" font-size="11.5" fill="#475569">按任务按需加载，主文件精简、细则放 references/</text>
+            <rect x="430" y="104" width="115" height="38" rx="8" fill="#ffffff" stroke="#5eead4"/>
+            <text x="487" y="128" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">spec-author</text>
+            <rect x="556" y="104" width="122" height="38" rx="8" fill="#ffffff" stroke="#5eead4"/>
+            <text x="617" y="128" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">spec-implement</text>
+            <rect x="689" y="104" width="115" height="38" rx="8" fill="#ffffff" stroke="#5eead4"/>
+            <text x="746" y="128" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">spec-verify</text>
+            <rect x="815" y="104" width="103" height="38" rx="8" fill="#ffffff" stroke="#5eead4"/>
+            <text x="866" y="128" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">fcr-gate</text>
+
+            <!-- Layer 3 -->
+            <rect x="20" y="168" width="920" height="62" rx="12" fill="#fffbeb" stroke="#fde68a" stroke-width="2"/>
+            <text x="42" y="196" font-size="13" font-weight="800" fill="#b45309">第 3 层 · 规范、模板与方法论</text>
+            <text x="42" y="216" font-size="11.5" fill="#475569">把 SpecBench 论文变成直接能抄的模板</text>
+            <rect x="430" y="180" width="155" height="38" rx="8" fill="#ffffff" stroke="#fcd34d"/>
+            <text x="507" y="204" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">docs/methodology.md</text>
+            <rect x="597" y="180" width="168" height="38" rx="8" fill="#ffffff" stroke="#fcd34d"/>
+            <text x="681" y="204" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1b2430">spec/ears-spec-standard</text>
+            <rect x="777" y="180" width="141" height="38" rx="8" fill="#ffffff" stroke="#fcd34d"/>
+            <text x="847" y="204" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">template/spec.md</text>
+
+            <!-- Layer 4 -->
+            <rect x="20" y="244" width="920" height="62" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+            <text x="42" y="272" font-size="13" font-weight="800" fill="#1b2430">第 4 层 · 零依赖 CLI 与验证闭环</text>
+            <text x="42" y="292" font-size="11.5" fill="#475569">纯 Python 3.10+ 标准库，无需 pip install 也能跑</text>
+            <rect x="430" y="256" width="155" height="38" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="507" y="280" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">specgate/ (4 命令)</text>
+            <rect x="597" y="256" width="150" height="38" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="672" y="280" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">examples/kv-ledger</text>
+            <rect x="759" y="256" width="159" height="38" rx="8" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="838" y="280" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#1b2430">tests/ + CI workflow</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Boundaries & trade-offs -->
+    <section id="bounds">
+      <div class="sec-head">
+        <div class="sec-num">05 · 边界、取舍与常见误区</div>
+        <h2>什么时候该用它，什么时候别用它？</h2>
+        <p class="sec-sub">它不是万能药，也不是为了给几行小改动增加繁文缛节。</p>
+      </div>
+
+      <div class="panel table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 50%">✅ 适合使用 spec-gate</th>
+              <th style="width: 50%">⛔ 不适合 / 属于过度设计</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>让 AI 从零开发或重构<strong>多模块、有状态、有边界条件</strong>的库/服务。</td>
+              <td>一次性小脚本、改两行文案、调一个 CSS 间距。</td>
+            </tr>
+            <tr>
+              <td>同一份数据有<strong>多个对外入口</strong>（如 API + CLI、SDK + HTTP），必须保证表现一致。</td>
+              <td>还在频繁试错探索、需求一天变三次的界面原型。</td>
+            </tr>
+            <tr>
+              <td>希望在 CI 里用<strong>客观、可复现</strong>的能力门禁代替“AI 说测试过了”。</td>
+              <td>纯视觉审美、文案好坏等无法写成确定断言的主观任务。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="myths">
+        <div class="myth">
+          <div class="m-bad">误区 1：它是 AI 编程框架或替代 Claude Code 的工具？</div>
+          <div class="m-good">不是。它是外挂在 Claude Code / Codex 外面的<strong>规约模板、技能和质检 CLI</strong>，不绑定任何模型。</div>
+        </div>
+        <div class="myth">
+          <div class="m-bad">误区 2：用了它以后 AI 就再也不会写错代码了？</div>
+          <div class="m-good">不会。它不能让模型变聪明，但能<strong>把错误拦在合并前</strong>，并指明到底是漏校验还是交接错。</div>
+        </div>
+        <div class="myth">
+          <div class="m-bad">误区 3：规约写得越长、越细，通过率越高？</div>
+          <div class="m-good">不一定。SpecBench 显示难度取决于行为本身而非字数；规约写清<strong>公开接口、失败路径和跨视图不变量</strong>最关键。</div>
+        </div>
+      </div>
+
+      <div class="status-split">
+        <div class="status-box done">
+          <h4>✅ 当前已实现并验证（M1 MVP）</h4>
+          <ul>
+            <li>8 段式 EARS 规约标准 + 可直接通过 <code>lint</code> 的模板</li>
+            <li>4 个符合开放标准的 Agent Skills（含参考细则）</li>
+            <li>零依赖 Python CLI（<code>lint / audit / stub-check / fcr</code>）</li>
+            <li>跨语言 <code>--junit-xml + --manifest</code> 读取入口</li>
+            <li><code>kv-ledger</code> 示例、21 个单元测试与绿色 GitHub Actions CI</li>
+          </ul>
+        </div>
+        <div class="status-box todo">
+          <h4>🚧 路线图中尚未实现（M2–M4 Open Issues）</h4>
+          <ul>
+            <li>Go / Rust / TypeScript 自动 manifest 生成器（Issue #1）</li>
+            <li>干净上下文 Spec-to-Test 自动运行配方（Issue #2）</li>
+            <li>防预训练记忆的规约变异检查器（Issue #3）</li>
+            <li>GitHub Action composite 封装与第 2 个实战示例（Issue #4、#5）</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Summary & sources -->
+    <footer>
+      <div class="takeaway">
+        <strong>记住这一句话就够了：</strong>
+        <p>AI 编程最危险的时刻，不是它报错的时候，而是它<strong>照着自己的误解把自测全跑绿</strong>的时候；<code>spec-gate</code> 用“先立无歧义合同 + 盲测 + 整项功能全过才算数”把这道漏洞堵上。</p>
+      </div>
+      <p style="margin: 0 0 8px;">
+        <strong>参考来源与数据归属：</strong>
+        ① 仓库源码与实测输出：<a href="https://github.com/3199227401/spec-gate" target="_blank" rel="noopener">github.com/3199227401/spec-gate</a>（<code>kv-ledger</code> 三版本指标、21 个单测与 M1–M4 状态均来自本仓库实际记录）；
+        ② 实证研究数据：SpecBench 论文（<code>arXiv:2612.13254v1</code>，Alibaba Group，2026-12，150 个跨 5 语言任务 / 16,597 个测试 / 1,962 个能力）；
+        ③ 「厨师兼试吃员」为辅助理解的类比，已在正文明确标出边界。
+      </p>
+      <p style="margin: 0;">本页面为完全独立的离线 HTML 文件，无任何外部字体、脚本、图片或 CDN 依赖。</p>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---- Section 3: Four-gate pipeline stepper & play-once animation ---- */
+      var steps = [
+        {
+          pill: "GATE 1",
+          title: "合同体检：把「差不多就行」翻译成无歧义的外部承诺",
+          html: "先用 <code>spec-author</code> 技能写出包含 8 个固定章节的 <code>spec.md</code>（背景、非目标、示例流程、能力列表、状态模型、错误处理、至少 5 条跨视图不变量、公共 API）。<code>specgate lint</code> 会拦截 <code>can / may / should / typically / in most cases</code> 这类模糊词，要求改写成 <code>must / shall / returns / raises</code>，并提示内部实现泄漏。"
+        },
+        {
+          pill: "GATE 2",
+          title: "黑盒审计：防止测试偷看“答案”或绑死内部结构",
+          html: "<code>spec-verify</code> 要求测试员在<strong>干净上下文</strong>里只读 <code>spec.md</code> 写测试，不许看源码。随后 <code>specgate audit</code> 用 Python AST 静态扫描测试文件：禁用私有 <code>_</code> 符号导入、未声明子模块、非 <code>self</code> 的私有属性访问，并强制每个测试贴上 <code>@capability</code> 标签。"
+        },
+        {
+          pill: "GATE 3",
+          title: "考卷质检：先验测试题本身靠不靠谱",
+          html: "<code>specgate stub-check</code> 用两把尺子检测试卷质量：① 把测试跑在只有接口、没有逻辑的空壳 <code>stub</code> 上，必须 <strong>0% 通过</strong>（证明题目不放水，<code>Non-triviality</code>）；② 跑在 <code>reference</code> 参考实现上，必须 <strong>100% 通过</strong>（证明题目有解、没有写错，<code>Solvability</code>）。"
+        },
+        {
+          pill: "GATE 4",
+          title: "能力门禁：按功能全过算分，揪出组件交接漏洞",
+          html: "<code>specgate fcr</code> 算出真实的功能完成率（<code>FCR = 全过能力数 ÷ 总能力数</code>），不再被高单测通过率欺骗；同时自动对比依赖链，标出所有「底层原子测试全过，但集成测试挂掉」的 <strong>Hand-Off Failure</strong>。也支持通过 <code>--junit-xml + --manifest</code> 接入其他语言。"
+        },
+        {
+          pill: "DECISION",
+          title: "自动放行或拦截：接进 CI 成为客观卡口",
+          html: "指定阈值（例如 <code>--min-fcr 1.0</code>）后，工具只返回清晰的退出码：<code>0</code> 达标放行、<code>1</code> 门禁拦截、<code>2</code> 参数或文件错误。全部命令都支持 <code>--json</code>，可以直接嵌入 GitHub Actions 或本地开发钩子。"
+        }
+      ];
+
+      var currentStep = 0;
+      var timer = null;
+      var hasAutoPlayed = false;
+
+      var playBtn = document.getElementById("pipe-play");
+      var prevBtn = document.getElementById("pipe-prev");
+      var nextBtn = document.getElementById("pipe-next");
+      var replayBtn = document.getElementById("pipe-replay");
+      var statusEl = document.getElementById("pipe-status");
+      var gdPill = document.getElementById("gd-pill");
+      var gdTitle = document.getElementById("gd-title");
+      var gdDesc = document.getElementById("gd-desc");
+
+      function renderStep(idx) {
+        currentStep = Math.max(0, Math.min(steps.length - 1, idx));
+        for (var i = 0; i < steps.length; i++) {
+          var node = document.getElementById("node-" + i);
+          if (node) {
+            node.classList.remove("is-active", "is-done");
+            if (i < currentStep) node.classList.add("is-done");
+            else if (i === currentStep) node.classList.add("is-active");
+          }
+          if (i < steps.length - 1) {
+            var link = document.getElementById("link-" + i);
+            if (link) {
+              if (i < currentStep) link.classList.add("is-lit");
+              else link.classList.remove("is-lit");
+            }
+          }
+        }
+        var s = steps[currentStep];
+        gdPill.textContent = s.pill;
+        gdTitle.textContent = s.title;
+        gdDesc.innerHTML = s.html;
+        statusEl.textContent = "当前：步骤 " + (currentStep + 1) + " / " + steps.length;
+      }
+
+      function stopTimer() {
+        if (timer !== null) {
+          clearInterval(timer);
+          timer = null;
+        }
+        playBtn.textContent = "播放";
+      }
+
+      function startTimer() {
+        if (reducedMotion) return;
+        stopTimer();
+        playBtn.textContent = "暂停";
+        timer = setInterval(function () {
+          if (currentStep >= steps.length - 1) {
+            stopTimer();
+          } else {
+            renderStep(currentStep + 1);
+          }
+        }, 1600);
+      }
+
+      playBtn.addEventListener("click", function () {
+        if (timer !== null) {
+          stopTimer();
+        } else {
+          if (currentStep >= steps.length - 1) renderStep(0);
+          startTimer();
+        }
+      });
+      prevBtn.addEventListener("click", function () { stopTimer(); renderStep(currentStep - 1); });
+      nextBtn.addEventListener("click", function () { stopTimer(); renderStep(currentStep + 1); });
+      replayBtn.addEventListener("click", function () {
+        renderStep(0);
+        if (!reducedMotion) startTimer();
+      });
+
+      for (var k = 0; k < steps.length; k++) {
+        (function (index) {
+          var node = document.getElementById("node-" + index);
+          if (!node) return;
+          node.addEventListener("click", function () { stopTimer(); renderStep(index); });
+          node.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              stopTimer();
+              renderStep(index);
+            }
+          });
+        })(k);
+      }
+
+      if (reducedMotion) {
+        renderStep(steps.length - 1);
+        playBtn.textContent = "播放";
+      } else {
+        renderStep(0);
+        playBtn.textContent = "播放";
+        var pipeSec = document.getElementById("pipeline");
+        if (pipeSec && "IntersectionObserver" in window) {
+          var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting && !hasAutoPlayed) {
+                hasAutoPlayed = true;
+                startTimer();
+                io.disconnect();
+              }
+            });
+          }, { threshold: 0.35 });
+          io.observe(pipeSec);
+        }
+      }
+
+      /* ---- Section 4: Interactive kv-ledger simulator ---- */
+      var modes = {
+        stub: {
+          pass: "0 / 12",
+          passPct: "0.0%",
+          passTone: "tone-bad",
+          fcr: "0 / 3",
+          fcrPct: "0.0%（符合非平凡性）",
+          fcrTone: "tone-ok",
+          res: "0",
+          resNote: "空壳不该通过",
+          ho: "0",
+          hoTone: "",
+          diag: "<strong>当前诊断（<code>stub</code> 空壳版）：</strong>所有公开接口只抛出 <code>NotImplementedError</code>。这里 <strong>0/12 通过反而是一件大好事</strong>——它向 <code>specgate stub-check</code> 证明了这套测试题没有“放水题”。",
+          caps: [
+            { name: "C01 基础读写与快照", solved: false, score: "0/4 FAILED", tests: [
+              ["test_put_and_get", "atomic", false, false],
+              ["test_delete_and_exists", "atomic", false, false],
+              ["test_snapshot_isolation", "atomic", false, false],
+              ["test_initial_state_and_overwrite", "integration", false, false]
+            ]},
+            { name: "C02 原子事务与回滚", solved: false, score: "0/4 FAILED", tests: [
+              ["test_begin_commit_persists", "atomic", false, false],
+              ["test_begin_rollback_discards", "atomic", false, false],
+              ["test_transaction_state_errors", "atomic", false, false],
+              ["test_apply_batch_atomicity_on_failure", "integration", false, false]
+            ]},
+            { name: "C03 CLI/API 跨视图校验", solved: false, score: "0/4 FAILED", tests: [
+              ["test_invalid_key_rejected_api", "atomic", false, false],
+              ["test_cli_put_get_delete_roundtrip", "atomic", false, false],
+              ["test_cli_snapshot_matches_api", "integration", false, false],
+              ["test_cli_invalid_key_rejected", "integration", false, false]
+            ]}
+          ]
+        },
+        buggy: {
+          pass: "10 / 12",
+          passPct: "83.3%",
+          passTone: "tone-ok",
+          fcr: "1 / 3",
+          fcrPct: "33.3%（全过才算数）",
+          fcrTone: "tone-bad",
+          res: "0",
+          resNote: "未全部达标",
+          ho: "2",
+          hoTone: "tone-bad",
+          diag: "<strong>当前诊断（<code>buggy_submission</code>）：</strong>所有 <strong>8 个原子测试（atomic）全部通过</strong>，所以只看通过率会有 <strong>83.3%</strong> 的漂亮成绩。但 <code>specgate fcr</code> 立刻亮红灯：① <code>C02</code> 的 <code>apply_batch</code> 在批量写入中途报错时没有回滚，留下了脏数据（而单独测 <code>begin/commit/rollback</code> 都正常）；② <code>C03</code> 的 <code>run_cli</code> 绕过了非法 key 校验（而单独测 API 层会报错）。两处都是典型的 <strong>Hand-Off Failure</strong>。",
+          caps: [
+            { name: "C01 基础读写与快照", solved: true, score: "4/4 SOLVED", tests: [
+              ["test_put_and_get", "atomic", true, false],
+              ["test_delete_and_exists", "atomic", true, false],
+              ["test_snapshot_isolation", "atomic", true, false],
+              ["test_initial_state_and_overwrite", "integration", true, false]
+            ]},
+            { name: "C02 原子事务与回滚", solved: false, score: "3/4 FAILED", tests: [
+              ["test_begin_commit_persists", "atomic", true, false],
+              ["test_begin_rollback_discards", "atomic", true, false],
+              ["test_transaction_state_errors", "atomic", true, false],
+              ["test_apply_batch_atomicity_on_failure", "integration", false, true]
+            ]},
+            { name: "C03 CLI/API 跨视图校验", solved: false, score: "3/4 FAILED", tests: [
+              ["test_invalid_key_rejected_api", "atomic", true, false],
+              ["test_cli_put_get_delete_roundtrip", "atomic", true, false],
+              ["test_cli_snapshot_matches_api", "integration", true, false],
+              ["test_cli_invalid_key_rejected", "integration", false, true]
+            ]}
+          ]
+        },
+        ref: {
+          pass: "12 / 12",
+          passPct: "100.0%",
+          passTone: "tone-ok",
+          fcr: "3 / 3",
+          fcrPct: "100.0%（门禁通过）",
+          fcrTone: "tone-ok",
+          res: "1",
+          resNote: "全部能力达标",
+          ho: "0",
+          hoTone: "tone-ok",
+          diag: "<strong>当前诊断（<code>reference</code> 参考实现）：</strong><code>apply_batch</code> 在无外层事务时自动保存回滚点、有外层事务时保留原有暂存状态；<code>run_cli</code> 复用账本层的键校验。<strong>Pass Rate = 100%、FCR = 100%、Hand-Off Failures = 0</strong>，满足 <code>--min-fcr 1.0</code>。",
+          caps: [
+            { name: "C01 基础读写与快照", solved: true, score: "4/4 SOLVED", tests: [
+              ["test_put_and_get", "atomic", true, false],
+              ["test_delete_and_exists", "atomic", true, false],
+              ["test_snapshot_isolation", "atomic", true, false],
+              ["test_initial_state_and_overwrite", "integration", true, false]
+            ]},
+            { name: "C02 原子事务与回滚", solved: true, score: "4/4 SOLVED", tests: [
+              ["test_begin_commit_persists", "atomic", true, false],
+              ["test_begin_rollback_discards", "atomic", true, false],
+              ["test_transaction_state_errors", "atomic", true, false],
+              ["test_apply_batch_atomicity_on_failure", "integration", true, false]
+            ]},
+            { name: "C03 CLI/API 跨视图校验", solved: true, score: "4/4 SOLVED", tests: [
+              ["test_invalid_key_rejected_api", "atomic", true, false],
+              ["test_cli_put_get_delete_roundtrip", "atomic", true, false],
+              ["test_cli_snapshot_matches_api", "integration", true, false],
+              ["test_cli_invalid_key_rejected", "integration", true, false]
+            ]}
+          ]
+        }
+      };
+
+      var modeButtons = document.querySelectorAll("[data-mode]");
+      var capGrid = document.getElementById("cap-grid");
+      var kpiPass = document.getElementById("kpi-pass");
+      var kpiPassPct = document.getElementById("kpi-pass-pct");
+      var kpiFcr = document.getElementById("kpi-fcr");
+      var kpiFcrPct = document.getElementById("kpi-fcr-pct");
+      var kpiRes = document.getElementById("kpi-res");
+      var kpiResNote = document.getElementById("kpi-res-note");
+      var kpiHo = document.getElementById("kpi-ho");
+      var simDiag = document.getElementById("sim-diag");
+
+      function renderMode(key) {
+        var m = modes[key];
+        if (!m) return;
+
+        modeButtons.forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-mode") === key);
+        });
+
+        kpiPass.textContent = m.pass;
+        kpiPass.className = "kpi-val " + m.passTone;
+        kpiPassPct.textContent = m.passPct;
+
+        kpiFcr.textContent = m.fcr;
+        kpiFcr.className = "kpi-val " + m.fcrTone;
+        kpiFcrPct.textContent = m.fcrPct;
+
+        kpiRes.textContent = m.res;
+        kpiRes.className = "kpi-val " + (m.res === "1" ? "tone-ok" : "tone-bad");
+        kpiResNote.textContent = m.resNote;
+
+        kpiHo.textContent = m.ho;
+        kpiHo.className = "kpi-val " + m.hoTone;
+
+        simDiag.innerHTML = m.diag;
+
+        capGrid.innerHTML = m.caps.map(function (c) {
+          var items = c.tests.map(function (t) {
+            var name = t[0], kind = t[1], passed = t[2], isHo = t[3];
+            var tagHtml = isHo
+              ? '<span class="tag tag-ho">Hand-Off</span>'
+              : (kind === "integration" ? '<span class="tag tag-int">integration</span>' : '<span class="tag">atomic</span>');
+            return '<li class="test-item ' + (passed ? 't-pass' : 't-fail') + '">'
+              + '<div class="test-top"><span>' + name + '</span>' + tagHtml + '</div></li>';
+          }).join("");
+          return '<div class="cap-card ' + (c.solved ? 'is-solved' : 'is-failed') + '">'
+            + '<div class="cap-head">'
+            + '<span class="cap-name">' + c.name + '</span>'
+            + '<span class="cap-status ' + (c.solved ? 'st-ok' : 'st-bad') + '">' + c.score + '</span>'
+            + '</div><ul class="test-list">' + items + '</ul></div>';
+        }).join("");
+      }
+
+      modeButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          renderMode(btn.getAttribute("data-mode"));
+        });
+      });
+
+      renderMode("buggy");
+    })();
+  </script>
+</body>
+</html>
